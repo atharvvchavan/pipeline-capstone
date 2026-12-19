@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Release Health Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 24px;
+            background: #fff;
+            color: #1a1a1a
+        }
+
+        .cards {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px
+        }
+
+        .card {
+            background: #f5f6f8;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 16px 20px
+        }
+
+        .value {
+            font-size: 1.8rem;
+            font-weight: 700
+        }
+
+        .ok {
+            color: #16a34a
+        }
+
+        .bad {
+            color: #dc2626
+        }
+
+        #alert-banner {
+            display: none;
+            background: #dc2626;
+            color: #fff;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 600
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Release Health Dashboard</h1>
+    <div id="alert-banner">ALERT: error rate above threshold</div>
+    <div class="cards">
+        <div class="card">Total requests<div class="value" id="tr">-</div>
+        </div>
+        <div class="card">Total errors<div class="value" id="te">-</div>
+        </div>
+        <div class="card">Error rate<div class="value" id="or">-</div>
+        </div>
+        <div class="card">Status<div class="value" id="st">-</div>
+        </div>
+    </div>
+    <canvas id="chart" height="90"></canvas>
+    <script>
+        const THRESHOLD = 0.10;
+        fetch('metrics.json').then(r => r.json()).then(d => {
+            const total = d.total_requests, err = d.total_errors, rate = total ? err / total : 0;
+            document.getElementById('tr').textContent = total;
+            document.getElementById('te').textContent = err;
+            document.getElementById('or').textContent = (rate * 100).toFixed(1) + '%';
+            const st = document.getElementById('st');
+            if (rate > THRESHOLD) { st.textContent = 'UNHEALTHY'; st.className = 'value bad'; document.getElementById('alert-banner').style.display = 'block'; }
+            else { st.textContent = 'HEALTHY'; st.className = 'value ok'; }
+            new Chart(document.getElementById('chart'), {
+                type: 'line', data: {
+                    labels: d.buckets.map(b => 'req ' + ((b.bucket - 1) * 5 + 1)),
+                    datasets: [{ label: 'Error rate %', data: d.buckets.map(b => b.error_rate * 100), borderColor: '#2563eb', fill: true, backgroundColor: 'rgba(37,99,235,.15)' }]
+                }, options: { plugins: { legend: { display: false } } }
+            });
+        });
+    </script>
+</body>
+
+</html>

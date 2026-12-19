@@ -1,0 +1,62 @@
+name: Delivery Pipeline
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r app/requirements.txt
+      - run: python -c "import app.app"
+
+  deploy_dev:
+    needs: build_and_test
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r app/requirements.txt
+      - run: |
+          set -a; source config/dev.env; set +a
+          nohup python app/app.py > /tmp/dev.log 2>&1 &
+          sleep 2
+      - run: bash scripts/health_check.sh http://127.0.0.1:5001/health 10
+
+  deploy_staging:
+    needs: deploy_dev
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r app/requirements.txt
+      - run: |
+          set -a; source config/staging.env; set +a
+          nohup python app/app.py > /tmp/staging.log 2>&1 &
+          sleep 2
+      - run: bash scripts/health_check.sh http://127.0.0.1:5002/health 10
+
+  deploy_prod:
+    needs: deploy_staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r app/requirements.txt
+      - run: |
+          set -a; source config/prod.env; set +a
+          nohup python app/app.py > /tmp/prod.log 2>&1 &
+          sleep 2
+      - run: bash scripts/health_check.sh http://127.0.0.1:5003/health 10
+      - run: for i in $(seq 1 20); do curl -s http://127.0.0.1:5003/ > /dev/null; done
+      - run: python3 scripts/check_alert.py logs/app.jsonl 0.1 50
