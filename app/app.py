@@ -20,6 +20,7 @@ handler.setFormatter(JsonFormatter())
 logger.handlers = [handler]
 
 LOG_FILE = os.environ.get("LOG_FILE", "logs/app.jsonl")
+os.makedirs(os.path.dirname(LOG_FILE) or ".", exist_ok=True)
 file_handler = logging.FileHandler(LOG_FILE)
 file_handler.setFormatter(JsonFormatter())
 logger.addHandler(file_handler)
